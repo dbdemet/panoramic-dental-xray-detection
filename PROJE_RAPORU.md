@@ -9,11 +9,15 @@
 
 ## Özet
 
-Panoramik diş röntgeni, ağız ve çenenin geniş bir bölümünü tek görüntüde gösterir. Görüntüdeki her dişin yerini bulmak ve sınırını çizmek; üst üste binen kökler, benzer gri tonlar ve metal dolgular nedeniyle zaman alıcıdır. Bu çalışmada iki görüntü modeli aynı veri kaynağı üzerinde karşılaştırılmıştır: dişlerin piksel piksel şeklini çıkaran **Mask2Former (Swin-Base)** ve dişleri dikdörtgen kutularla bulan **Deformable DETR (ResNet-50)**.
+**Amaç:** Panoramik dental radyografilerde her dişin konumunu bulma ve sınırını çizme görevleri için Mask2Former ile Deformable DETR modellerinin sonuçlarını karşılaştırmak.
 
-Kalite kontrolünden sonra 595 görüntü ve 15.313 diş etiketi kullanılmıştır. Görüntüler 416 eğitim, 89 doğrulama ve 90 test görüntüsü olarak ayrılmıştır; test grubunda 2.481 diş etiketi vardır. Modeller 512 × 1024 giriş boyutunda, 20 epoch boyunca, tek sınıflı (“diş”) görevinde eğitilmiştir. Test sonuçlarında Deformable DETR kutu tespiti için COCO AP=%66,19, AP50=%97,78 ve AP75=%80,61 üretmiştir. Mask2Former'ın maske görevi için karşılık gelen değerleri %58,29, %96,43 ve %69,52'dir. Sabit 0,40 güven eşiğinde Deformable DETR 2.366 dişi doğru eşleştirmiş, 45 yanlış kutu üretmiş ve 115 dişi kaçırmıştır (F1=%96,73).
+**Yöntem:** Kalite kontrolü sonrasında 595 görüntü ve 15.313 diş etiketi kullanılmış; veri 416 eğitim, 89 doğrulama ve 90 test görüntüsüne ayrılmıştır. Tek sınıflı (“diş”) modeller 512 × 1024 çözünürlükte 20 epoch eğitilmiş ve COCO AP ölçütleriyle değerlendirilmiştir.
 
-**Önemli yorum:** AP50, “dişlerin yüzde 97,78'ini buldu” demek değildir. AP50, tahminleri güven puanına göre sıralayıp kesinlik-yakalama eğrisini özetleyen bir puandır; “kaç diş bulundu?” sorusu için Recall ve TP/FN sayıları daha doğrudan okunur. Bu deneyde AP50 ile AP75 bulunur; AP70 hesaplanmamıştır. Sonuçlar tek veri kaynağına ve tek bölünmeye dayalı araştırma sonuçlarıdır; klinik kullanıma uygunluk veya farklı cihazlarda genellenebilirlik göstermez.
+**Bulgular:** Deformable DETR'nin kutu çıktısı COCO AP=%66,19, AP50=%97,78 ve AP75=%80,61; Mask2Former'ın maske çıktısı ise sırasıyla %58,29, %96,43 ve %69,52 üretmiştir. Confidence ≥0,40 ve IoU≥0,50 koşulunda Deformable DETR 2.366 doğru eşleşme (TP), 45 yanlış alarm (FP) ve 115 kaçırılan diş (FN) vermiştir; F1 %96,73'tür.
+
+**Sonuç:** Bu veri bölünmesi ve deney ayarlarında Deformable DETR kutu tespitinde daha yüksek COCO AP ve daha kısa çıkarım süresi göstermiştir; Mask2Former ise piksel düzeyinde diş maskesi üretir. Modellerin çıktıları farklı olduğundan seçim kullanım amacına göre yapılmalıdır. Deney, klinik kullanımı ya da farklı merkezlere genellenebilirliği doğrulamaz.
+
+**Önemli ölçüt açıklaması:** AP50, “dişlerin yüzde 97,78'i bulundu” demek değildir. Bu, IoU=0,50 eşleşme koşulundaki Precision–Recall eğrisi puanıdır. Gerçek dişlerden kaçının bulunduğunu Recall ve TP/FN sayıları daha doğrudan anlatır. Bu deneyde AP50 ve AP75 hesaplanmıştır; AP70 hesaplanmamıştır.
 
 **Anahtar kelimeler:** Panoramik röntgen, diş tespiti, örnek segmentasyonu, Mask2Former, Deformable DETR, IoU, COCO AP.
 
@@ -70,7 +74,9 @@ Rasgelelik tohumu 42 olarak sabitlenmiştir. Veri, dosya adlarından oluşturula
 | Eğitim | 416 | Model ağırlıklarını öğrenmek |
 | Doğrulama | 89 | Eğitim sırasında performansı izlemek |
 | Test | 90 | Son performansı ölçmek |
-| **Toplam** | **595** | **2.481 test dişi etiketi** |
+| **Toplam** | **595** | Tüm bölünmelerde 15.313 diş etiketi |
+
+Test kümesinde ayrıca **2.481 gerçek diş etiketi** bulunur.
 
 Kodda grupları ayıran bir mekanizma vardır; ancak veri setinde güvenilir hasta kimlikleriyle doğrulanmış bir alan bulunmadığından bu bölünmeye kesin bir “hasta bazlı bağımsızlık” garantisi verilemez. Rapor bu nedenle yöntemi **dosya adlarından türetilen grup bazlı bölünme** olarak adlandırır. Gelecek doğrulamada gerçek hasta kimlikleri veya bağımsız dış merkez verisi kullanılmalıdır.
 
@@ -79,6 +85,8 @@ Kodda grupları ayıran bir mekanizma vardır; ancak veri setinde güvenilir has
 Gri tonlu röntgenin yerel kontrastını iyileştirmek için görüntü LAB renk uzayına çevrilmiş, yalnızca parlaklık kanalına **CLAHE** uygulanmıştır (clip limit=1,5; karo ızgarası=8×8). CLAHE, farklı küçük bölgelerin kontrastını ayrı ayrı iyileştirir; clip limit aşırı parlamayı sınırlar [8]. Görüntüler 512×1024 boyutuna ölçeklenmiştir. Eğitimde yatay çevirme, anatomik diş numaralarının anlamını bozabileceğinden çok sınıflı senaryoda kapalı tutulmuştur.
 
 Değerlendirme için alan/sınır filtreleri ve sınıftan bağımsız NMS (IoU=0,65) uygulanmıştır. **NMS**, aynı dişe ait çok benzer birden fazla kutudan daha yüksek skorlu olanı tutmaya çalışır. Bu son işlem sonuçları etkileyebileceği için metrikler, bu ayarlarla elde edilen model çıktıları için geçerlidir.
+
+Eğitim görüntülerinde tek sınıflı deney için yatay çevirme (%50 olasılıkla), küçük ölçekleme (0,95–1,05), döndürme (−5° ile +5°), öteleme (her eksende en çok görüntünün %3'ü) ve parlaklık/kontrast değişimi kullanılmıştır. Bu dönüşümler modelin röntgen görünümündeki küçük farklılıklara dayanıklı olmasını hedefler; doğrulama ve test görüntülerine eğitim artırmaları uygulanmaz.
 
 ### 3.4 Modeller ve eğitim düzeni
 
@@ -89,9 +97,9 @@ Değerlendirme için alan/sınır filtreleri ve sınıftan bağımsız NMS (IoU=
 | Başlatma ağırlıkları | `facebook/mask2former-swin-base-coco-instance` | `SenseTime/deformable-detr` |
 | Giriş | 512×1024 | 512×1024 |
 
-Her iki model önceden öğrenilmiş ağırlıklardan başlatılmıştır. Eğitim 20 epoch, batch size=2, gradient accumulation=2 ve seed=42 ayarlarıyla yürütülmüştür. Başlık öğrenme oranı 1,5×10⁻⁴; omurga öğrenme oranı 2×10⁻⁵; öğrenme oranı ısınma oranı 0,15'tir. En iyi doğrulama kaybına sahip checkpoint kullanılmıştır.
+Her iki model önceden öğrenilmiş ağırlıklardan başlatılmıştır. Eğitim 20 epoch, batch size=2, gradient accumulation=2 ve seed=42 ayarlarıyla yürütülmüştür. Başlık öğrenme oranı 1,5×10⁻⁴; omurga öğrenme oranı 2×10⁻⁵; ağırlık azalımı 1×10⁻⁴ ve öğrenme oranı ısınma oranı 0,15'tir. AdamW iyileştiricisi ve ısınma sonrasında cosine öğrenme oranı çizelgesi kullanılmıştır. Her epoch sonunda doğrulama kaybı izlenmiş ve en düşük doğrulama kaybına sahip checkpoint seçilmiştir.
 
-Adil görev karşılaştırması için Mask2Former'ın piksel maskesi sonucu **hem maske metrikleriyle** hem de maskeden türetilmiş kutu olarak **kutu metrikleriyle** değerlendirilmiştir. DETR yalnızca kutu üretir. Dolayısıyla maske sonucu ile DETR kutu sonucu aynı görev değildir; doğrudan kafa kafaya sıralama yerine görev gereksinimi dikkate alınmalıdır.
+Mask2Former'ın piksel maskesi sonucu **maske metrikleriyle** değerlendirilmiş; aynı maskeden ayrıca bir kutu türetilerek kutu metrikleri de hesaplanmıştır. Deformable DETR doğrudan kutu üretir. Böylece iki modelin kutu çıktıları karşılaştırılabilir; ancak maske sonucu ile DETR kutu sonucu aynı görev değildir ve tek bir sıralamada birleştirilmemelidir.
 
 ### 3.5 Metrikler: ilk kez duyanlar için
 
@@ -155,6 +163,10 @@ COCOeval varsayılan eşikleri ile test verisinde kutu ve maske metrikleri hesap
 
 Yüzdeler COCOeval puanlarının yüzde biçimidir. Bu tabloda AP50'nin 97,78 olması “2.481 dişin %97,78'i bulundu” anlamına gelmez. Bu model için sabit güven eşiğindeki bulunma oranını görmek üzere aşağıdaki Recall/TP/FN değerlerine bakılmalıdır.
 
+![Üç model çıktısının COCO AP ve çıkarım süresinin karşılaştırması; ayrıca F1 puanları](docs/images/model-metrics-comparison.png)
+
+**Şekil 1.** Tesla T4 üzerindeki deneyde ölçülen COCO AP, çıkarım süresi ve F1 sonuçlarının görsel özeti. F1 için test kümesinde en iyi değeri veren confidence eşiği aranmıştır; bu nedenle bu F1 değerleri bağımsız bir dağıtım eşiği performansı olarak yorumlanmamalıdır.
+
 ### 4.2 Sabit güven eşiğinde: gerçek sayım ve hata türleri
 
 Aşağıdaki tablo **confidence ≥0,40** ve ilgili görevde **IoU≥0,50** ile hesaplanmıştır. Her satırın “gerçek diş sayısı” 2.481'dir.
@@ -166,6 +178,10 @@ Aşağıdaki tablo **confidence ≥0,40** ve ilgili görevde **IoU≥0,50** ile 
 | **Deformable DETR — kutu** | **2.366** | **45** | **115** | **%98,13** | **%95,36** | **%96,73** |
 
 Örnek: Deformable DETR bu eşikte 2.481 gerçek dişin 2.366'sını doğru eşleştirmiş, 115'ini kaçırmış ve 45 fazladan kutu üretmiştir. Bu yüzden Recall %95,36'dır. “Kaç diş bulundu?” sorusunun anlaşılır cevabı budur; AP50 bunun yerine geçmez.
+
+![Tek bir panoramik test röntgeninde Mask2Former maske ve Deformable DETR kutu tahminleri](docs/images/panoramic-tooth-model-predictions.jpg)
+
+**Şekil 2.** Aynı test görüntüsünde iki modelin örnek çıktısı: Mask2Former renkli piksel maskeleri, Deformable DETR ise dikdörtgen kutular üretir. Bu tek görüntü, tüm test kümesindeki başarıyı temsil etmez; nicel değerlendirme için tablolar esas alınmalıdır.
 
 ### 4.3 Sınır sıkılaştığında ne değişiyor?
 
